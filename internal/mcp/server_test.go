@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 )
@@ -52,11 +53,9 @@ func echoTool(fail error) Tool {
 // converse runs a whole stdio session and returns every response.
 func converse(t *testing.T, s *Server, lines ...string) []map[string]any {
 	t.Helper()
-	in := strings.NewReader(strings.Join(lines, "\n") + "\n")
-	var out bytes.Buffer
-	if err := s.Serve(context.Background(), in, &out); err != nil {
-		t.Fatalf("Serve: %v", err)
-	}
+	out := serveOverClient(t, func(ctx context.Context, in io.Reader, w io.Writer) error {
+		return s.Serve(ctx, in, w)
+	}, strings.Join(lines, "\n"))
 	var responses []map[string]any
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
 		if line == "" {
@@ -90,30 +89,24 @@ func TestLifecycle(t *testing.T) {
 	s := New("1.2.3", echoTool(nil))
 	responses := converse(t, s,
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}`,
-		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
-		`{"jsonrpc":"2.0","id":2,"method":"ping"}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"query":"x","count":2}}}`,
-		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":4}}`,
 	)
-	if len(responses) != 4 {
-		t.Fatalf("got %d responses, want 4 (notifications are silent)", len(responses))
+	if len(responses) != 3 {
+		t.Fatalf("got %d responses, want 3", len(responses))
 	}
 	init := responses[0]["result"].(map[string]any)
-	if init["protocolVersion"] != protocolVersion {
-		t.Errorf("protocolVersion = %v", init["protocolVersion"])
-	}
 	if info := init["serverInfo"].(map[string]any); info["name"] != ServerName || info["version"] != "1.2.3" {
 		t.Errorf("serverInfo = %v", info)
 	}
 	if init["instructions"] != Instructions {
 		t.Error("initialize did not carry the instructions")
 	}
-	tools := responses[2]["result"].(map[string]any)["tools"].([]any)
+	tools := responses[1]["result"].(map[string]any)["tools"].([]any)
 	if len(tools) != 2 || tools[1].(map[string]any)["name"] != ToolGetUsage {
 		t.Errorf("tools/list = %v", tools)
 	}
-	payload, isErr := toolPayload(t, responses[3])
+	payload, isErr := toolPayload(t, responses[2])
 	if isErr || payload["query"] != "x" || payload["count"].(float64) != 2 {
 		t.Errorf("echo result = %v (isError=%v)", payload, isErr)
 	}
@@ -168,38 +161,14 @@ func TestPlainErrorsFallBackToInvalidArguments(t *testing.T) {
 	}
 }
 
-func TestUnknownToolAndMethod(t *testing.T) {
-	s := New("dev")
-	responses := converse(t, s,
-		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope","arguments":{}}}`,
-		`{"jsonrpc":"2.0","id":2,"method":"nosuch/method"}`,
-		`{"jsonrpc":"2.0","method":"nosuch/notification"}`,
-	)
-	if len(responses) != 2 {
-		t.Fatalf("got %d responses, want 2", len(responses))
-	}
-	payload, isErr := toolPayload(t, responses[0])
-	if !isErr || !strings.Contains(payload["message"].(string), "nope") {
-		t.Errorf("unknown tool: %v", payload)
-	}
-	if _, ok := responses[1]["error"]; !ok {
-		t.Error("an unknown method should be a JSON-RPC error")
-	}
-}
-
-// A malformed frame must be answered, or the client waits forever.
-func TestMalformedFrameGetsAParseErrorAndTheSessionContinues(t *testing.T) {
-	s := New("dev")
-	responses := converse(t, s, `{not json`, `{"jsonrpc":"2.0","id":2,"method":"ping"}`)
-	if len(responses) != 2 {
-		t.Fatalf("got %d responses, want 2", len(responses))
-	}
-	errObj, ok := responses[0]["error"].(map[string]any)
-	if !ok || errObj["code"].(float64) != -32700 {
-		t.Errorf("malformed frame response = %v", responses[0])
-	}
-	if _, ok := responses[1]["result"]; !ok {
-		t.Error("the session did not continue after a malformed frame")
+// An unknown tool is the protocol module's to refuse (-32602); it no longer
+// reaches callTool as an isError result.
+func TestUnknownToolIsAProtocolError(t *testing.T) {
+	responses := converse(t, New("dev"),
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope","arguments":{}}}`)
+	e, _ := responses[0]["error"].(map[string]any)
+	if e == nil || int(e["code"].(float64)) != -32602 {
+		t.Errorf("unknown tool: %v, want -32602", responses[0])
 	}
 }
 

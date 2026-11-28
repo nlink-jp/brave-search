@@ -101,7 +101,7 @@ func TestMCPHandshakeWorksWithoutAKey(t *testing.T) {
 	in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n" +
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n")
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"mcp"}, "dev", in, &stdout, &stderr); code != exitOK {
+	if code := runMCPOverClient(t, []string{"mcp"}, "dev", in, &stdout, &stderr); code != exitOK {
 		t.Fatalf("mcp exit code = %d (stderr: %s)", code, stderr.String())
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")

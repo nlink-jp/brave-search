@@ -15,10 +15,12 @@ Brave, and every result is returned inline.
   searches per iteration for up to `max_iterations` iterations, then bill the
   tokens on top. The defaults here are tighter than the API's; raise them only
   when a single `answer` has proved insufficient.
-- **A dispatched call cannot be stopped.** This server receives
-  `notifications/cancelled` and ignores it, because the upstream search has
-  already been dispatched and will complete and be billed regardless. Keep
-  `max_seconds` small for that reason.
+- **A cancelled call is abandoned, but what it sent is billed.** On
+  `notifications/cancelled` the request in flight is abandoned (for `answer`
+  and `research`, its stream); a request Brave has already received is billed
+  all the same, and the cancelled call returns no `meta`. Whether Brave stops
+  a `research` run it has started is not measured. Keep `max_seconds` small
+  for that reason.
 - **Nothing is cached**, by the Brave ToS (§3(b)(i)): an identical call is a
   second request and a second charge.
 - **The results are not yours.** Cite the URLs; do not store, redistribute or

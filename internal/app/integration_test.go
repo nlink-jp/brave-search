@@ -285,7 +285,7 @@ func TestMCPToolsCallTheSameEngine(t *testing.T) {
 			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"llm_context","arguments":{"query":"alpha","max_tokens":2048}}}` + "\n" +
 			`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"web_search","arguments":{"query":"x","count":50}}}` + "\n")
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"mcp"}, "t", in, &stdout, &stderr); code != exitOK {
+	if code := runMCPOverClient(t, []string{"mcp"}, "t", in, &stdout, &stderr); code != exitOK {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")

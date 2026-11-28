@@ -140,7 +140,7 @@ func TestAnswersMCPTools(t *testing.T) {
 			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"research","arguments":{"question":"q","max_iterations":1}}}` + "\n" +
 			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"research","arguments":{"question":"q","max_seconds":999}}}` + "\n")
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"mcp"}, "t", in, &stdout, &stderr); code != exitOK {
+	if code := runMCPOverClient(t, []string{"mcp"}, "t", in, &stdout, &stderr); code != exitOK {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
