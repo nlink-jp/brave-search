@@ -23,9 +23,10 @@ make vuln            # govulncheck over the build; `make package` runs it first 
 make verify-release  # gate: notarized, fresh, runs at this version, clean linux archives (run before upload)
 ```
 
-Go 1.27.4, standard library only — `go.mod` has no `require` block. Shared
-code (the release scripts, the sectioned-TOML reader, the `internal/mcp`
-skeleton) is vendored from sibling projects rather than imported.
+Go 1.27.4. No third-party dependencies: the standard library and the
+organization's module `github.com/nlink-jp/mcp` for the MCP protocol
+(organization ADR-030; ADR-0002). Other shared code (the release scripts, the
+sectioned-TOML reader) is vendored from sibling projects rather than imported.
 
 ## Tests
 
@@ -63,7 +64,7 @@ internal/config/             Sectioned-TOML subset + BRAVE_SEARCH_* env; local r
 internal/brave/              Upstream client (web / context / answers SSE), structured errors
 internal/engine/             Defaults, validation, response shaping — shared by CLI and MCP
 internal/app/                CLI shell: dispatch, flags, text/JSON rendering, auth check
-internal/mcp/                Zero-dep stdio JSON-RPC 2.0 server + embedded usage.md
+internal/mcp/                MCP tools on nlink-jp/mcp's server.ToolServer (both eras; ADR-0002) + embedded usage.md
 e2e/                         Live tests behind the `e2e` build tag
 docs/{en,ja}/                RFP (the design record) + project ADRs
 ```
@@ -83,10 +84,11 @@ docs/{en,ja}/                RFP (the design record) + project ADRs
   (unknown = error), ranges are validated before any request is spent.
 - **`Api-Version` is sent only when configured.** An arbitrary date is
   rejected with 404 (measured), so the default is "latest".
-- **`notifications/cancelled` is received and ignored.** The MCP spec defines
-  it (since 2024-11-05) and allows a receiver to ignore it when the request
-  cannot be cancelled; a dispatched upstream search cannot, and is billed
-  regardless.
+- **`notifications/cancelled` cancels the call** (ADR-0002). The request in
+  flight is abandoned (for answer and research, the stream); a request Brave
+  has already received is billed regardless, the cancelled call returns no
+  `meta`, and whether Brave stops a research run it has started is not
+  measured.
 - **Every tool schema is closed** (`additionalProperties: false`, organization
   ADR-021 §10), and both halves of the contract are real: the schema stops a
   mistyped argument at a validating client, `mcp.DecodeArgs` stops it at the
@@ -98,6 +100,15 @@ docs/{en,ja}/                RFP (the design record) + project ADRs
   and miss four.
 
 ## Gotchas
+
+- **The MCP protocol is nlink-jp/mcp's** (ADR-0002, organization ADR-030 §6).
+  `internal/mcp` never handles `initialize` or `server/discover` itself: `Serve`
+  registers `Tools()` on a `server.ToolServer` and each handler calls
+  `callTool`. Tests replay their requests through the module's `client`
+  (`clienttest_test.go`) and run its three probe clients; do not write the
+  handshake by hand in a test. Before initialize, `tools/*` is -32602 — the
+  module's rule, not a defect. Argument names are matched exactly
+  (`DecodeArgs`, `argNames`).
 
 Measured against the live API on 2026-09-12. Re-verify before trusting any of
 this a year from now.

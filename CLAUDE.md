@@ -20,7 +20,9 @@ make e2e         # live tests against the real Brave API (network + key required
 make check       # lint + test + build-all
 ```
 
-Go 1.27.4+. **No external dependencies — standard library only.**
+Go 1.27.4+. **No third-party dependencies** — the standard library, plus the
+organization's module `github.com/nlink-jp/mcp` for the MCP protocol
+(organization ADR-030; ADR-0002).
 
 ## Architecture
 
@@ -30,7 +32,7 @@ internal/config/        Sectioned-TOML subset + BRAVE_SEARCH_* resolution; local
 internal/brave/         Upstream client: web search, LLM context, answers (SSE) — net/http only
 internal/engine/        Defaults + validation + response shaping; shared by CLI and MCP
 internal/app/           Dispatch + web/context/answer/research/auth/mcp; text and JSON rendering
-internal/mcp/           Zero-dep stdio JSON-RPC 2.0 server; embedded get_usage manual
+internal/mcp/           MCP tools on nlink-jp/mcp's server.ToolServer (both eras; ADR-0002); embedded get_usage manual
 e2e/                    Live tests behind the `e2e` build tag
 ```
 
@@ -62,9 +64,10 @@ e2e/                    Live tests behind the `e2e` build tag
   documentation when they change.
 - **The key is a secret.** Sent only in `X-Subscription-Token`; never in a
   URL, a flag or a log. `config.toml` is gitignored.
-- **`notifications/cancelled` is received and ignored.** The spec allows it
-  when a request cannot be cancelled, and a dispatched upstream search cannot.
-  Do not describe this as "the spec has no cancel".
+- **`notifications/cancelled` cancels the call** (ADR-0002): the request in
+  flight is abandoned (for answer and research, the stream), but whatever
+  Brave already received is billed, and whether Brave stops a research run it
+  has started is not measured. Do not describe a cancelled call as free.
 - **Engine is shared** by CLI and MCP so their behaviour cannot diverge.
 
 ## Status
