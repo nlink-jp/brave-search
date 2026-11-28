@@ -171,7 +171,7 @@ func (s *Server) callTool(ctx context.Context, name string, args json.RawMessage
 func toolText(v any) map[string]any {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
-		return toolError(fmt.Errorf("encode result: %w", err))
+		return toolError(&encodeError{err: err})
 	}
 	return map[string]any{
 		"content": []map[string]any{{"type": "text", "text": string(b)}},
@@ -223,6 +223,10 @@ func DecodeArgs(raw json.RawMessage, into any) error {
 // CodeInvalidArguments is this layer's own error code; every other code comes
 // from the brave package so an agent sees one vocabulary end to end.
 const CodeInvalidArguments = "invalid_arguments"
+
+// CodeInternalError is this layer's code for a result it could not encode: a
+// defect in the server, not in the call.
+const CodeInternalError = "internal_error"
 
 // ArgError is an argument-validation failure.
 type ArgError struct{ Msg string }
@@ -319,3 +323,11 @@ func argNames(into any) func(string) bool {
 		return false
 	}
 }
+
+// encodeError is a result this layer could not encode: a defect in the
+// server, not in the call, so it is not reported as an argument error.
+type encodeError struct{ err error }
+
+func (e *encodeError) Error() string                { return "encode result: " + e.err.Error() }
+func (e *encodeError) ErrorCode() string            { return CodeInternalError }
+func (e *encodeError) ErrorDetails() map[string]any { return nil }

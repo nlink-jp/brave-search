@@ -36,7 +36,7 @@ func TestUsageDocumentsEveryArgument(t *testing.T) {
 
 func TestUsageDocumentsEveryErrorCode(t *testing.T) {
 	doc := UsageDoc()
-	for _, c := range append([]string{CodeInvalidArguments}, upstreamCodes()...) {
+	for _, c := range append([]string{CodeInvalidArguments, CodeInternalError}, upstreamCodes()...) {
 		if !strings.Contains(doc, "`"+c+"`") {
 			t.Errorf("usage.md has no recovery guidance for the error code %q", c)
 		}

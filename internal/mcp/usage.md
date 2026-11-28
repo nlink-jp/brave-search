@@ -179,6 +179,7 @@ Tool errors come back as `isError: true` with a JSON body
 | Code | Meaning | What to do |
 |---|---|---|
 | `invalid_arguments` | An argument is missing, misspelled, or out of range — refused here before anything was sent — or, rarely, refused by Brave (`details.upstream_code: VALIDATION`) after a request that was not billed. | Fix the call. Ranges are in this manual. |
+| `internal_error` | The server could not encode a tool's result — a defect in brave-search, not in the call; the server is still running. | Do not retry the same call; report it. Other calls are unaffected. |
 | `missing_api_key` | No API key is configured for this endpoint. Nothing was sent. | Brave issues one key per plan. The operator sets `[api] api_key` (Search plan: web_search, llm_context) or `[api] answers_api_key` (Answers plan: answer, research) in the config file, or `BRAVE_SEARCH_API_KEY` / `BRAVE_SEARCH_ANSWERS_API_KEY`. The message names the one that is missing. |
 | `unauthorized` | Brave rejected the key, or saw none (a 422 with upstream code `SUBSCRIPTION_TOKEN_INVALID`, not a 401 — measured). | The operator checks the key with `brave-search auth check`. Do not retry. |
 | `plan_not_subscribed` | Brave answered 403. Not yet observed live; a key of the other plan was *accepted* on 2026-09-12, so this may never occur. | Tell the operator which plan (Search or Answers) the tool needs. Do not retry. |
