@@ -81,11 +81,14 @@ if [ "$HAVE_KEY" = 1 ]; then
     '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"web_search","arguments":{"query":"x","count":99}}}' \
     | "$BIN" mcp 2>/dev/null)
   if [ "$(printf '%s\n' "$SESSION" | wc -l | tr -d ' ')" = 5 ]; then ok "5 responses to 5 requests (notification silent)"; else bad "response count"; fi
-  printf '%s' "$SESSION" | sed -n 1p | grep -q '"brave-search"'      && ok "initialize names the server"   || bad "initialize"
-  printf '%s' "$SESSION" | sed -n 2p | grep -q '"research"'          && ok "tools/list has research"       || bad "tools/list"
-  printf '%s' "$SESSION" | sed -n 3p | grep -q 'EVERY CALL\|billed'  && ok "get_usage returns the manual"  || bad "get_usage"
-  printf '%s' "$SESSION" | sed -n 4p | grep -q 'cost_usd'            && ok "web_search carries meta"       || bad "web_search"
-  printf '%s' "$SESSION" | sed -n 5p | grep -q 'invalid_arguments'   && ok "bad count is a structured error" || bad "bad count"
+# reply N prints the answer whose id is N: answers are matched by id, as an
+# MCP client matches them, not by their position in the output.
+reply() { printf '%s\n' "$SESSION" | grep -E "^\{\"jsonrpc\":\"2.0\",\"id\":$1[,}]"; }
+  reply 1 | grep -q '"brave-search"'      && ok "initialize names the server"   || bad "initialize"
+  reply 2 | grep -q '"research"'          && ok "tools/list has research"       || bad "tools/list"
+  reply 3 | grep -q 'EVERY CALL\|billed'  && ok "get_usage returns the manual"  || bad "get_usage"
+  reply 4 | grep -q 'cost_usd'            && ok "web_search carries meta"       || bad "web_search"
+  reply 5 | grep -q 'invalid_arguments'   && ok "bad count is a structured error" || bad "bad count"
 fi
 
 echo
