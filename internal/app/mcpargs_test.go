@@ -61,6 +61,18 @@ func toolMessage(t *testing.T, cl *client.Client, tool, args string) (string, bo
 	return e.Message, res.IsError
 }
 
+// Organization ADR-021 §4: every tool, including get_usage, refuses an
+// argument it does not declare, by name.
+func TestEveryToolRefusesAnUndeclaredArgumentByName(t *testing.T) {
+	cl, defs := openTools(t)
+	for _, def := range defs {
+		msg, isErr := toolMessage(t, cl, def.Name, `{"no_such_argument":1}`)
+		if !isErr || !strings.Contains(msg, `unknown field "no_such_argument"`) {
+			t.Errorf("%s accepted an undeclared argument: %q", def.Name, msg)
+		}
+	}
+}
+
 // encoding/json matches names case-insensitively; the schema does not. Every
 // declared argument, spelt with a capital first letter, is refused by name.
 func TestAnArgumentInAnotherCaseIsRefused(t *testing.T) {

@@ -141,8 +141,13 @@ func (s *Server) handle(ctx context.Context, req *mcpserver.Request) (*mcpserver
 // callTool runs one tool by name and wraps its result as tools/call content.
 func (s *Server) callTool(ctx context.Context, name string, args json.RawMessage) map[string]any {
 	// get_usage returns the manual itself, which is Markdown rather than a JSON
-	// document — wrapping it in JSON would only make it harder to read.
+	// document — wrapping it in JSON would only make it harder to read. It
+	// takes no arguments, and says so when handed one.
 	if name == ToolGetUsage {
+		var none struct{}
+		if err := DecodeArgs(args, &none); err != nil {
+			return toolError(err)
+		}
 		return toolRawText(UsageDoc())
 	}
 	tool, ok := s.byName[name]
