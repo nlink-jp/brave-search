@@ -42,8 +42,10 @@ Every tool takes `country` (two-letter code or ALL) and `safesearch` (`off` /
 `search_lang` and `freshness` (`pd` / `pw` / `pm` / `py` /
 `YYYY-MM-DDtoYYYY-MM-DD`); the Answers tools (answer, research) take
 `language` (the reply language) and no freshness. Arguments are decoded
-strictly: one the tool does not declare is an `invalid_arguments` error, not
-ignored. Unset arguments take the operator's configured defaults (Brave's own:
+strictly: one the tool does not declare (names match exactly, case included)
+or one of the wrong type is an `invalid_arguments` error naming it in
+`details.argument`, not ignored; a required one left out is
+`missing_argument`. Unset arguments take the operator's configured defaults (Brave's own:
 US, en, moderate). Every result ends with a `meta` object:
 
 ```json
@@ -174,12 +176,15 @@ Returns this manual.
 ## Errors
 
 Tool errors come back as `isError: true` with a JSON body
-`{code, message, details?}`. Branch on `code`.
+`{code, message, details?}`, on one line with `<`, `>` and `&` as written.
+Branch on `code`; for an argument error, `details.argument` names the
+argument.
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `invalid_arguments` | An argument is missing, misspelled, or out of range — refused here before anything was sent — or, rarely, refused by Brave (`details.upstream_code: VALIDATION`) after a request that was not billed. | Fix the call. Ranges are in this manual. |
-| `internal_error` | The server could not encode a tool's result or error — a defect in brave-search, not in the call; the server is still running. | Do not retry the same call; report it. Other calls are unaffected. |
+| `invalid_arguments` | An argument is blank, misspelled, of the wrong type or out of range — refused here before anything was sent, with `details.argument` naming it — or, rarely, refused by Brave (`details.upstream_code: VALIDATION`) after a request that was not billed. | Fix the call. Ranges are in this manual. |
+| `missing_argument` | A required argument (`query`, `question`) was left out; `details.argument` names it. Nothing was sent. | Give it. |
+| `internal_error` | The server could not encode a tool's result ("the result could not be encoded"), or failed in a way nothing classified — a defect in brave-search, not in the call; the server is still running. | Do not retry the same call; report it. Other calls are unaffected. |
 | `missing_api_key` | No API key is configured for this endpoint. Nothing was sent. | Brave issues one key per plan. The operator sets `[api] api_key` (Search plan: web_search, llm_context) or `[api] answers_api_key` (Answers plan: answer, research) in the config file, or `BRAVE_SEARCH_API_KEY` / `BRAVE_SEARCH_ANSWERS_API_KEY`. The message names the one that is missing. |
 | `unauthorized` | Brave rejected the key, or saw none (a 422 with upstream code `SUBSCRIPTION_TOKEN_INVALID`, not a 401 — measured). | The operator checks the key with `brave-search auth check`. Do not retry. |
 | `plan_not_subscribed` | Brave answered 403. Not yet observed live; a key of the other plan was *accepted* on 2026-09-12, so this may never occur. | Tell the operator which plan (Search or Answers) the tool needs. Do not retry. |

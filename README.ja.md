@@ -79,6 +79,11 @@ claude mcp add brave-search -- /path/to/brave-search mcp
 
 最初に `get_usage` を呼んでください。ツール・結果スキーマ・コストモデル・エラーコードの完全なリファレンスです。
 
+引数はすべてのツールが厳格にデコードします。ツールが宣言していない引数（名前は大文字小文字まで
+正確に照合します）や型の誤った引数は無視されず、`details.argument` にその名前を示す
+`invalid_arguments` エラーになります。必須の引数が無ければ `missing_argument` です。結果と
+エラーは 1 行の JSON で、`<`・`>`・`&` は書かれたままで届きます。
+
 ## セットアップ
 
 1. <https://api-dashboard.search.brave.com/> で契約し — **Search** プランが `web` と `context`、**Answers** プランが `answer` と `research` を担います — API キーを作成します。

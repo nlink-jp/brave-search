@@ -80,6 +80,12 @@ claude mcp add brave-search -- /path/to/brave-search mcp
 
 Call `get_usage` first — it is the full reference for the tools, their result schemas, the cost model and the error codes.
 
+Arguments are decoded strictly by every tool: one a tool does not declare
+(names match exactly, case included) or one of the wrong type is an
+`invalid_arguments` error that names it in `details.argument`, never ignored;
+a required one left out is `missing_argument`. Results and errors are JSON on
+one line, with `<`, `>` and `&` as written.
+
 ## Setup
 
 1. Subscribe at <https://api-dashboard.search.brave.com/> — the **Search** plan covers `web` and `context`, the **Answers** plan covers `answer` and `research` — and create an API key.

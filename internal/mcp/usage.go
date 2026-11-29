@@ -1,6 +1,11 @@
 package mcp
 
-import _ "embed"
+import (
+	"context"
+	_ "embed"
+
+	"github.com/nlink-jp/mcptool"
+)
 
 //go:embed usage.md
 var usageDoc string
@@ -18,6 +23,10 @@ func usageTool() Tool {
 		Name:        ToolGetUsage,
 		Description: "The full reference for this server: tools, arguments, result schema, cost notes and the error-recovery table. Call this first.",
 		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		// The manual itself, which is Markdown rather than a JSON document.
+		Register: func(ms *mcptool.Server, def mcptool.Tool) error {
+			return mcptool.AddNoArgs(ms, def, func(context.Context) (any, error) { return mcptool.Text(UsageDoc()), nil })
+		},
 	}
 }
 

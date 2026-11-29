@@ -68,34 +68,34 @@ var (
 func validateQuery(q string) error {
 	q = strings.TrimSpace(q)
 	if q == "" {
-		return brave.Argf("query is required")
+		return brave.Argf("query", "query is required")
 	}
 	if n := len([]rune(q)); n > queryMaxChars {
-		return brave.Argf("query is %d characters; Brave accepts at most %d", n, queryMaxChars)
+		return brave.Argf("query", "query is %d characters; Brave accepts at most %d", n, queryMaxChars)
 	}
 	if n := len(strings.Fields(q)); n > queryMaxWords {
-		return brave.Argf("query is %d words; Brave accepts at most %d", n, queryMaxWords)
+		return brave.Argf("query", "query is %d words; Brave accepts at most %d", n, queryMaxWords)
 	}
 	return nil
 }
 
 func validateCountry(v string) error {
 	if !countryRe.MatchString(v) {
-		return brave.Argf("country must be a two-letter code or ALL (got %q)", v)
+		return brave.Argf("country", "country must be a two-letter code or ALL (got %q)", v)
 	}
 	return nil
 }
 
 func validateLang(name, v string) error {
 	if !langRe.MatchString(v) {
-		return brave.Argf("%s must be a language code such as en or ja (got %q)", name, v)
+		return brave.Argf(name, "%s must be a language code such as en or ja (got %q)", name, v)
 	}
 	return nil
 }
 
 func validateFreshness(v string) error {
 	if v != "" && !freshnessRe.MatchString(v) {
-		return brave.Argf("freshness must be pd, pw, pm, py or YYYY-MM-DDtoYYYY-MM-DD (got %q)", v)
+		return brave.Argf("freshness", "freshness must be pd, pw, pm, py or YYYY-MM-DDtoYYYY-MM-DD (got %q)", v)
 	}
 	return nil
 }
@@ -105,12 +105,12 @@ func validateSafesearch(v string) error {
 	case "off", "moderate", "strict":
 		return nil
 	}
-	return brave.Argf("safesearch must be off, moderate or strict (got %q)", v)
+	return brave.Argf("safesearch", "safesearch must be off, moderate or strict (got %q)", v)
 }
 
 func validateRange(name string, v, lo, hi int) error {
 	if v < lo || v > hi {
-		return brave.Argf("%s must be between %d and %d (got %d)", name, lo, hi, v)
+		return brave.Argf(name, "%s must be between %d and %d (got %d)", name, lo, hi, v)
 	}
 	return nil
 }

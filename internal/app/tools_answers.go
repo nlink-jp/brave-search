@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/nlink-jp/brave-search/internal/engine"
 	"github.com/nlink-jp/brave-search/internal/mcp"
@@ -36,15 +35,11 @@ func answerTool(eng *engine.Engine) mcp.Tool {
 			},
 			"required": []string{"question"},
 		},
-		Handle: func(ctx context.Context, raw json.RawMessage) (any, error) {
-			var a answerArgs
-			if err := mcp.DecodeArgs(raw, &a); err != nil {
-				return nil, err
-			}
+		Register: mcp.Handler(func(ctx context.Context, a answerArgs) (any, error) {
 			return eng.Answer(ctx, engine.AnswerRequest{
 				Question: a.Question, Country: a.Country, Language: a.Language, Safesearch: a.Safesearch, MaxTokens: a.MaxTokens,
 			})
-		},
+		}),
 	}
 }
 
@@ -79,15 +74,11 @@ func researchTool(eng *engine.Engine) mcp.Tool {
 			},
 			"required": []string{"question"},
 		},
-		Handle: func(ctx context.Context, raw json.RawMessage) (any, error) {
-			var a researchArgs
-			if err := mcp.DecodeArgs(raw, &a); err != nil {
-				return nil, err
-			}
+		Register: mcp.Handler(func(ctx context.Context, a researchArgs) (any, error) {
 			return eng.Research(ctx, engine.ResearchRequest{
 				Question: a.Question, Country: a.Country, Language: a.Language, Safesearch: a.Safesearch,
 				MaxQueries: a.MaxQueries, MaxIterations: a.MaxIterations, MaxSeconds: a.MaxSeconds,
 			}, nil)
-		},
+		}),
 	}
 }

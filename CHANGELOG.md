@@ -6,6 +6,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The MCP tools run on the organization's tool-conventions module,
+  nlink-jp/mcptool** (ADR-0003, organization ADR-031): arguments are decoded
+  before a tool runs and the server is run by mcptool's `serve.Run`. What a
+  client sees:
+  - **Argument errors name the argument** in `details.argument`. `query` or
+    `question` left out (or `null`) is `missing_argument`, worded `missing
+    required argument "…"`; everything else stays `invalid_arguments` — a
+    blank or too-long query, a number out of range, a malformed country or
+    language, an unknown name (`unknown argument "…"`, in place of `json:
+    unknown field "…"`) or a wrong type (`argument "…" must be …`, in place of
+    a sentence naming Go types). The local checks' messages are unchanged;
+    Brave's own codes and details stay, and an encode failure is worded
+    mcptool's `the result could not be encoded`. The CLI's messages and exit
+    codes are unchanged.
+  - Results are JSON on one line (no indentation), and `<`, `>` and `&` arrive
+    unescaped: in result values (the echoed query or question, and the
+    titles, URLs, snippets, answers, citations and blind spots Brave and the
+    pages wrote) and in error messages (Brave's error body, a request URL,
+    those that quote the caller's value or argument name, and the Go error
+    text an `internal_error` carries). The values are the same.
+  - With several problems in one call, the first one reported may change
+    (unknown → missing → type).
+
+### Fixed
+
+- A failure that was neither the caller's nor Brave's came back as
+  `invalid_arguments`, telling the caller to fix arguments that were fine. It
+  is `internal_error`.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

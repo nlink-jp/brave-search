@@ -297,13 +297,13 @@ func TestMCPToolsCallTheSameEngine(t *testing.T) {
 			t.Errorf("tools/list lacks %s", want)
 		}
 	}
-	if !strings.Contains(lines[1], `\"altered\": \"go generics\"`) || !strings.Contains(lines[1], `\"cost_usd\": 0.005`) {
+	if !strings.Contains(lines[1], `\"altered\":\"go generics\"`) || !strings.Contains(lines[1], `\"cost_usd\":0.005`) {
 		t.Errorf("web_search result: %s", lines[1])
 	}
-	if !strings.Contains(lines[2], `\"snippets\": 2`) {
+	if !strings.Contains(lines[2], `\"snippets\":2`) {
 		t.Errorf("llm_context result: %s", lines[2])
 	}
-	if !strings.Contains(lines[3], `"isError":true`) || !strings.Contains(lines[3], `invalid_arguments`) {
+	if !strings.Contains(lines[3], `"isError":true`) || !strings.Contains(lines[3], `invalid_arguments`) || !strings.Contains(lines[3], `\"argument\":\"count\"`) {
 		t.Errorf("bad count: %s", lines[3])
 	}
 }

@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 )
@@ -19,7 +18,7 @@ import (
 // schema refuses a mistyped parameter instead of sending it on.
 //
 // Both halves of the contract are needed and each is tested: the schema stops
-// the typo at the client, and mcp.DecodeArgs stops it at the server
+// the typo at the client, and mcptool's decoding stops it at the server
 // (TestUnknownArgumentIsRejected below).
 func TestEveryToolSchemaIsClosed(t *testing.T) {
 	tools := realTools(t)
@@ -80,18 +79,9 @@ func TestClosedSchemaSurvivesTheWire(t *testing.T) {
 // misspelled count silently falls back to the configured default and the
 // result looks like the one that was asked for.
 func TestUnknownArgumentIsRejected(t *testing.T) {
-	for _, tool := range realTools(t) {
-		if tool.Name != "web_search" {
-			continue
-		}
-		_, err := tool.Handle(t.Context(), json.RawMessage(`{"query":"x","countt":5}`))
-		if err == nil {
-			t.Fatal("a misspelled argument was accepted")
-		}
-		if !strings.Contains(err.Error(), "countt") {
-			t.Errorf("the error does not name the offending field: %v", err)
-		}
-		return
+	cl, _ := openTools(t)
+	msg, isErr := toolMessage(t, cl, "web_search", `{"query":"x","countt":5}`)
+	if !isErr || msg != `unknown argument "countt"` {
+		t.Errorf("a misspelled argument: %q (isError=%v)", msg, isErr)
 	}
-	t.Fatal("web_search is not registered, so this test proves nothing")
 }

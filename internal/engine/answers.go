@@ -79,7 +79,7 @@ func (e *Engine) Answer(ctx context.Context, r AnswerRequest) (*AnswerResult, er
 		return nil, err
 	}
 	if p.MaxTokens < 0 {
-		return nil, brave.Argf("max_tokens cannot be negative (got %d)", p.MaxTokens)
+		return nil, brave.Argf("max_tokens", "max_tokens cannot be negative (got %d)", p.MaxTokens)
 	}
 	res, meta, err := e.Client.Answer(ctx, p)
 	if err != nil {
@@ -141,7 +141,7 @@ func isEnglish(language string) bool {
 
 func validateAnswerCommon(p brave.AnswerParams) error {
 	if strings.TrimSpace(p.Question) == "" {
-		return brave.Argf("question is required")
+		return brave.Argf("question", "question is required")
 	}
 	if err := validateCountry(p.Country); err != nil {
 		return err

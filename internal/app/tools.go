@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/nlink-jp/brave-search/internal/config"
 	"github.com/nlink-jp/brave-search/internal/engine"
@@ -65,16 +64,12 @@ func webSearchTool(eng *engine.Engine) mcp.Tool {
 			},
 			"required": []string{"query"},
 		},
-		Handle: func(ctx context.Context, raw json.RawMessage) (any, error) {
-			var a webSearchArgs
-			if err := mcp.DecodeArgs(raw, &a); err != nil {
-				return nil, err
-			}
+		Register: mcp.Handler(func(ctx context.Context, a webSearchArgs) (any, error) {
 			return eng.Web(ctx, engine.WebRequest{
 				Query: a.Query, Count: a.Count, Offset: a.Offset, Country: a.Country, SearchLang: a.SearchLang,
 				Freshness: a.Freshness, Safesearch: a.Safesearch, ExtraSnippets: a.ExtraSnippets,
 			})
-		},
+		}),
 	}
 }
 
@@ -110,15 +105,11 @@ func llmContextTool(eng *engine.Engine) mcp.Tool {
 			},
 			"required": []string{"query"},
 		},
-		Handle: func(ctx context.Context, raw json.RawMessage) (any, error) {
-			var a llmContextArgs
-			if err := mcp.DecodeArgs(raw, &a); err != nil {
-				return nil, err
-			}
+		Register: mcp.Handler(func(ctx context.Context, a llmContextArgs) (any, error) {
 			return eng.Context(ctx, engine.ContextRequest{
 				Query: a.Query, Count: a.Count, Country: a.Country, SearchLang: a.SearchLang,
 				Freshness: a.Freshness, Safesearch: a.Safesearch, MaxTokens: a.MaxTokens, MaxURLs: a.MaxURLs,
 			})
-		},
+		}),
 	}
 }

@@ -3,6 +3,8 @@ package mcp
 import (
 	"strings"
 	"testing"
+
+	"github.com/nlink-jp/mcptool"
 )
 
 // These are meta-tests: they pin the embedded manual to the code. The
@@ -36,7 +38,7 @@ func TestUsageDocumentsEveryArgument(t *testing.T) {
 
 func TestUsageDocumentsEveryErrorCode(t *testing.T) {
 	doc := UsageDoc()
-	for _, c := range append([]string{CodeInvalidArguments, CodeInternalError}, upstreamCodes()...) {
+	for _, c := range append([]string{mcptool.CodeInvalidArguments, mcptool.CodeMissingArgument, mcptool.CodeInternal}, upstreamCodes()...) {
 		if !strings.Contains(doc, "`"+c+"`") {
 			t.Errorf("usage.md has no recovery guidance for the error code %q", c)
 		}

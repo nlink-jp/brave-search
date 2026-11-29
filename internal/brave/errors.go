@@ -58,11 +58,11 @@ func Code(err error) string {
 	return ""
 }
 
-// Argf builds an invalid_arguments error. Used by local validation so the
-// caller never spends a request on a value the documentation already rules
-// out.
-func Argf(format string, args ...any) error {
-	return &Error{Code: CodeInvalidArguments, Message: fmt.Sprintf(format, args...)}
+// Argf builds an invalid_arguments error naming the argument it refuses
+// (details.argument). Used by local validation so the caller never spends a
+// request on a value the documentation already rules out.
+func Argf(arg, format string, args ...any) error {
+	return &Error{Code: CodeInvalidArguments, Message: fmt.Sprintf(format, args...), Details: map[string]any{"argument": arg}}
 }
 
 // errorBody is the shape Brave uses for failures:

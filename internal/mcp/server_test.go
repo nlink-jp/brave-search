@@ -1,13 +1,14 @@
 package mcp
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"strings"
 	"testing"
+
+	"github.com/nlink-jp/mcp/client"
+	"github.com/nlink-jp/mcptool"
 )
 
 type codedErr struct {
@@ -34,28 +35,20 @@ func echoTool(fail error) Tool {
 			"properties": map[string]any{"query": map[string]any{"type": "string"}, "count": map[string]any{"type": "integer"}},
 			"required":   []string{"query"},
 		},
-		Handle: func(_ context.Context, raw json.RawMessage) (any, error) {
-			var a echoArgs
-			if err := DecodeArgs(raw, &a); err != nil {
-				return nil, err
-			}
-			if a.Query == "" {
-				return nil, ArgErrorf("query is required")
-			}
+		Register: Handler(func(_ context.Context, a echoArgs) (any, error) {
 			if fail != nil {
 				return nil, fail
 			}
 			return a, nil
-		},
+		}),
 	}
 }
 
-// converse runs a whole stdio session and returns every response.
+// converse replays request lines through a client open on s and returns
+// every response.
 func converse(t *testing.T, s *Server, lines ...string) []map[string]any {
 	t.Helper()
-	out := serveOverClient(t, func(ctx context.Context, in io.Reader, w io.Writer) error {
-		return s.Serve(ctx, in, w)
-	}, strings.Join(lines, "\n"))
+	out := serveOverClient(t, openWith(t, s, client.Options{}), strings.Join(lines, "\n"))
 	var responses []map[string]any
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
 		if line == "" {
@@ -63,14 +56,14 @@ func converse(t *testing.T, s *Server, lines ...string) []map[string]any {
 		}
 		var m map[string]any
 		if err := json.Unmarshal([]byte(line), &m); err != nil {
-			t.Fatalf("non-JSON line on stdout: %q", line)
+			t.Fatalf("non-JSON line: %q", line)
 		}
 		responses = append(responses, m)
 	}
 	return responses
 }
 
-func toolPayload(t *testing.T, resp map[string]any) (map[string]any, bool) {
+func toolPayload(t *testing.T, resp map[string]any) (map[string]any, string, bool) {
 	t.Helper()
 	result, ok := resp["result"].(map[string]any)
 	if !ok {
@@ -78,11 +71,12 @@ func toolPayload(t *testing.T, resp map[string]any) (map[string]any, bool) {
 	}
 	content := result["content"].([]any)[0].(map[string]any)
 	isErr, _ := result["isError"].(bool)
+	text := content["text"].(string)
 	var payload map[string]any
-	if err := json.Unmarshal([]byte(content["text"].(string)), &payload); err != nil {
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
 		t.Fatalf("tool text is not JSON: %v", err)
 	}
-	return payload, isErr
+	return payload, text, isErr
 }
 
 func TestLifecycle(t *testing.T) {
@@ -90,7 +84,7 @@ func TestLifecycle(t *testing.T) {
 	responses := converse(t, s,
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"query":"x","count":2}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"query":"a<b>&c","count":2}}}`,
 	)
 	if len(responses) != 3 {
 		t.Fatalf("got %d responses, want 3", len(responses))
@@ -106,63 +100,72 @@ func TestLifecycle(t *testing.T) {
 	if len(tools) != 2 || tools[1].(map[string]any)["name"] != ToolGetUsage {
 		t.Errorf("tools/list = %v", tools)
 	}
-	payload, isErr := toolPayload(t, responses[2])
-	if isErr || payload["query"] != "x" || payload["count"].(float64) != 2 {
-		t.Errorf("echo result = %v (isError=%v)", payload, isErr)
+	// A result is JSON on one line, < > & as written (ADR-0003).
+	payload, text, isErr := toolPayload(t, responses[2])
+	if isErr || payload["query"] != "a<b>&c" || payload["count"].(float64) != 2 || text != `{"query":"a<b>&c","count":2}` {
+		t.Errorf("echo result = %s (isError=%v)", text, isErr)
 	}
 }
 
 func TestGetUsageReturnsTheManualVerbatim(t *testing.T) {
-	s := New("dev")
-	responses := converse(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_usage"}}`)
+	responses := converse(t, New("dev"), `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_usage"}}`)
 	result := responses[0]["result"].(map[string]any)
 	text := result["content"].([]any)[0].(map[string]any)["text"].(string)
-	if text != UsageDoc() {
+	if text != UsageDoc() || result["isError"] == true {
 		t.Error("get_usage did not return usage.md verbatim")
 	}
 }
 
-func TestMissingAndUnknownArgumentsAreInvalidArguments(t *testing.T) {
-	s := New("dev", echoTool(nil))
-	for _, call := range []string{
-		`{"name":"echo","arguments":{}}`,
-		`{"name":"echo","arguments":{"query":"x","qeury":"y"}}`,
+// A required argument left out is missing_argument; an unknown name and a
+// wrong type are invalid_arguments; each names the argument.
+func TestArgumentErrorsNameTheArgument(t *testing.T) {
+	cl := openWith(t, New("dev", echoTool(nil)), client.Options{})
+	for _, tc := range []struct{ args, code, arg, msg string }{
+		{`{}`, mcptool.CodeMissingArgument, "query", `missing required argument "query"`},
+		{`{"query":"x","qeury":"y"}`, mcptool.CodeInvalidArguments, "qeury", `unknown argument "qeury"`},
+		{`{"query":"x","Count":1}`, mcptool.CodeInvalidArguments, "Count", `unknown argument "Count"`},
+		{`{"query":1}`, mcptool.CodeInvalidArguments, "query", `argument "query" must be a string`},
 	} {
-		responses := converse(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":`+call+`}`)
-		payload, isErr := toolPayload(t, responses[0])
-		if !isErr || payload["code"] != CodeInvalidArguments {
-			t.Errorf("%s: %v (isError=%v)", call, payload, isErr)
+		te := toolErr(t, cl, "echo", tc.args)
+		if te.Code != tc.code || te.Details["argument"] != tc.arg || te.Message != tc.msg {
+			t.Errorf("%s: %+v, want %s naming %s: %q", tc.args, te, tc.code, tc.arg, tc.msg)
 		}
 	}
 }
 
-func TestUpstreamCodesAndDetailsSurvive(t *testing.T) {
-	fail := &codedErr{code: "rate_limited", msg: "slow down", details: map[string]any{"reset_seconds": 3}}
-	s := New("dev", echoTool(fail))
-	responses := converse(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"query":"x"}}}`)
-	payload, isErr := toolPayload(t, responses[0])
-	if !isErr || payload["code"] != "rate_limited" {
-		t.Errorf("payload = %v", payload)
+// A local check's refusal keeps its code, message and details — the argument
+// it names, or the reset an upstream error carries — and error text arrives
+// as written.
+func TestCodedErrorsKeepTheirCodeAndDetails(t *testing.T) {
+	for _, fail := range []*codedErr{
+		{code: "rate_limited", msg: "slow <down> & wait", details: map[string]any{"reset_seconds": float64(3)}},
+		{code: mcptool.CodeInvalidArguments, msg: "count must be between 1 and 20 (got 99)", details: map[string]any{"argument": "count"}},
+		{code: "unauthorized", msg: "the key was rejected"},
+	} {
+		te := toolErr(t, openWith(t, New("dev", echoTool(fail)), client.Options{}), "echo", `{"query":"x"}`)
+		got, _ := json.Marshal(te.Details)
+		want, _ := json.Marshal(fail.details)
+		if te.Code != fail.code || te.Message != fail.msg || (len(fail.details) > 0 && string(got) != string(want)) || (len(fail.details) == 0 && te.Details != nil) {
+			t.Errorf("%s: %+v", fail.code, te)
+		}
 	}
-	if d, _ := payload["details"].(map[string]any); d["reset_seconds"] != float64(3) {
-		t.Errorf("details = %v", payload["details"])
-	}
-	if _, ok := responses[0]["error"]; ok {
-		t.Error("a tool failure was returned as a JSON-RPC error")
-	}
-}
-
-func TestPlainErrorsFallBackToInvalidArguments(t *testing.T) {
-	s := New("dev", echoTool(errors.New("something odd")))
-	responses := converse(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"query":"x"}}}`)
-	payload, _ := toolPayload(t, responses[0])
-	if payload["code"] != CodeInvalidArguments || payload["message"] != "something odd" {
-		t.Errorf("payload = %v", payload)
+	responses := converse(t, New("dev", echoTool(&codedErr{code: "rate_limited", msg: "slow <down> & wait"})),
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"query":"x"}}}`)
+	if _, text, isErr := toolPayload(t, responses[0]); !isErr || text != `{"code":"rate_limited","message":"slow <down> & wait"}` {
+		t.Errorf("error text = %s", text)
 	}
 }
 
-// An unknown tool is the protocol module's to refuse (-32602); it no longer
-// reaches callTool as an isError result.
+// An error nothing classified is internal_error: calling it an argument
+// error, as before, sent the agent off to fix arguments that were fine.
+func TestUnclassifiedErrorsAreInternal(t *testing.T) {
+	te := toolErr(t, openWith(t, New("dev", echoTool(errors.New("something odd"))), client.Options{}), "echo", `{"query":"x"}`)
+	if te.Code != mcptool.CodeInternal || te.Message != "something odd" || te.Details != nil {
+		t.Errorf("%+v", te)
+	}
+}
+
+// An unknown tool is the protocol module's to refuse (-32602).
 func TestUnknownToolIsAProtocolError(t *testing.T) {
 	responses := converse(t, New("dev"),
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope","arguments":{}}}`)
@@ -172,8 +175,11 @@ func TestUnknownToolIsAProtocolError(t *testing.T) {
 	}
 }
 
-func TestNilStdinIsAnError(t *testing.T) {
-	if err := New("dev").Serve(context.Background(), nil, &bytes.Buffer{}); err == nil {
-		t.Error("nil stdin was accepted")
+// A tool without a handler is a build error, not a tool that answers nothing.
+func TestAToolWithoutAHandlerDoesNotBuild(t *testing.T) {
+	tl := echoTool(nil)
+	tl.Register = nil
+	if _, err := New("dev", tl).Build(); err == nil || !strings.Contains(err.Error(), "echo") {
+		t.Errorf("Build = %v", err)
 	}
 }

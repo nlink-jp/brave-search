@@ -147,13 +147,13 @@ func TestAnswersMCPTools(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("got %d lines", len(lines))
 	}
-	if !strings.Contains(lines[0], `\"mode\": \"answer\"`) || !strings.Contains(lines[0], `\"cost_usd\": 0.00446`) {
+	if !strings.Contains(lines[0], `\"mode\":\"answer\"`) || !strings.Contains(lines[0], `\"cost_usd\":0.00446`) {
 		t.Errorf("answer: %s", lines[0])
 	}
-	if !strings.Contains(lines[1], `\"blindspots\"`) || !strings.Contains(lines[1], `\"searches\": 6`) {
+	if !strings.Contains(lines[1], `\"blindspots\"`) || !strings.Contains(lines[1], `\"searches\":6`) {
 		t.Errorf("research: %s", lines[1])
 	}
-	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], "max_seconds") {
+	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], `\"argument\":\"max_seconds\"`) {
 		t.Errorf("bad max_seconds: %s", lines[2])
 	}
 	if stderr.Len() != 0 {
