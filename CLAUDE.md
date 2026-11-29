@@ -21,8 +21,9 @@ make check       # lint + test + build-all
 ```
 
 Go 1.27.4+. **No third-party dependencies** — the standard library, plus the
-organization's module `github.com/nlink-jp/mcp` for the MCP protocol
-(organization ADR-030; ADR-0002).
+organization's modules `github.com/nlink-jp/mcp` for the MCP protocol
+(organization ADR-030; ADR-0002) and `github.com/nlink-jp/mcptool` for the
+tool conventions (organization ADR-031; ADR-0003).
 
 ## Architecture
 
@@ -32,7 +33,7 @@ internal/config/        Sectioned-TOML subset + BRAVE_SEARCH_* resolution; local
 internal/brave/         Upstream client: web search, LLM context, answers (SSE) — net/http only
 internal/engine/        Defaults + validation + response shaping; shared by CLI and MCP
 internal/app/           Dispatch + web/context/answer/research/auth/mcp; text and JSON rendering
-internal/mcp/           MCP tools on nlink-jp/mcp's server.ToolServer (both eras; ADR-0002); embedded get_usage manual
+internal/mcp/           MCP tools on nlink-jp/mcptool (both eras through nlink-jp/mcp; ADR-0002, ADR-0003); embedded get_usage manual
 e2e/                    Live tests behind the `e2e` build tag
 ```
 

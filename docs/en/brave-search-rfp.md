@@ -280,7 +280,9 @@ Answers / whether target pages are contacted / the real cost of research).
 4. **auth check + error contract + e2e**: structured errors for
    401/403/422/429 (`missing_api_key` / `unauthorized` / `plan_not_subscribed`
    / `invalid_arguments` / `rate_limited` with reset seconds in details /
-   `upstream_error` / `timeout`). Live tests behind the `e2e` tag (skip without
+   `upstream_error` / `timeout`; from ADR-0003 a missing required argument is
+   mcptool's `missing_argument`, and an argument error names the argument in
+   `details.argument`). Live tests behind the `e2e` tag (skip without
    a key, **at most 20 requests in total**, bodies asserted but never saved).
    Meta-tests pinning `usage.md` to the code (every tool name, argument and
    error code must appear).

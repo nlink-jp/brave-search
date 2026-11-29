@@ -258,7 +258,8 @@ Answers の `enable_citations` と `enable_research` は `stream=true` でしか
    `research`。SSE フィクスチャは形式を実 API で確認した上で合成。
 4. **auth check + エラー契約 + e2e**: 401/403/422/429 の構造化エラー
    （`missing_api_key` / `unauthorized` / `plan_not_subscribed` / `invalid_arguments` /
-   `rate_limited`(details に reset 秒) / `upstream_error` / `timeout`）。`e2e` タグの
+   `rate_limited`(details に reset 秒) / `upstream_error` / `timeout`。ADR-0003 から、
+   必須の引数の欠けは mcptool の `missing_argument`、引数の誤りは `details.argument` に名前を挙げる）。`e2e` タグの
    live テスト（キー無しなら skip、**合計 20 リクエスト以内**、応答本文は assert
    するだけで保存しない）。`usage.md` のメタテスト（ツール名・引数・エラーコードが
    全部載っていること）。

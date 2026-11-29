@@ -24,8 +24,9 @@ make verify-release  # gate: notarized, fresh, runs at this version, clean linux
 ```
 
 Go 1.27.4. No third-party dependencies: the standard library and the
-organization's module `github.com/nlink-jp/mcp` for the MCP protocol
-(organization ADR-030; ADR-0002). Other shared code (the release scripts, the
+organization's modules `github.com/nlink-jp/mcp` for the MCP protocol
+(organization ADR-030; ADR-0002) and `github.com/nlink-jp/mcptool` for the
+tool conventions (organization ADR-031; ADR-0003). Other shared code (the release scripts, the
 sectioned-TOML reader) is vendored from sibling projects rather than imported.
 
 ## Tests
@@ -64,7 +65,7 @@ internal/config/             Sectioned-TOML subset + BRAVE_SEARCH_* env; local r
 internal/brave/              Upstream client (web / context / answers SSE), structured errors
 internal/engine/             Defaults, validation, response shaping — shared by CLI and MCP
 internal/app/                CLI shell: dispatch, flags, text/JSON rendering, auth check
-internal/mcp/                MCP tools on nlink-jp/mcp's server.ToolServer (both eras; ADR-0002) + embedded usage.md
+internal/mcp/                MCP tools on nlink-jp/mcptool (both eras through nlink-jp/mcp; ADR-0002, ADR-0003) + embedded usage.md
 e2e/                         Live tests behind the `e2e` build tag
 docs/{en,ja}/                RFP (the design record) + project ADRs
 ```
@@ -91,8 +92,8 @@ docs/{en,ja}/                RFP (the design record) + project ADRs
   measured.
 - **Every tool schema is closed** (`additionalProperties: false`, organization
   ADR-021 §10), and both halves of the contract are real: the schema stops a
-  mistyped argument at a validating client, `mcp.DecodeArgs` stops it at the
-  server. `closeSchema` is applied inside `mcp.New` — the one place every tool
+  mistyped argument at a validating client, mcptool's decoding stops it at
+  the server. `closeSchema` is applied inside `mcp.New` — the one place every tool
   passes through — so a tool added later cannot forget it; only the top level
   is touched. The arch tests live in `internal/app/schema_test.go`, not
   `internal/mcp`, for the same reason the manual meta-tests do: `internal/mcp`
@@ -101,14 +102,27 @@ docs/{en,ja}/                RFP (the design record) + project ADRs
 
 ## Gotchas
 
-- **The MCP protocol is nlink-jp/mcp's** (ADR-0002, organization ADR-030 §6).
-  `internal/mcp` never handles `initialize` or `server/discover` itself: `Serve`
-  registers `Tools()` on a `server.ToolServer` and each handler calls
-  `callTool`. Tests replay their requests through the module's `client`
-  (`clienttest_test.go`) and run its three probe clients; do not write the
-  handshake by hand in a test. Before initialize, `tools/*` is -32602 — the
-  module's rule, not a defect. Argument names are matched exactly
-  (`DecodeArgs`, `argNames`).
+- **The MCP protocol is nlink-jp/mcp's and the tool conventions are
+  nlink-jp/mcptool's** (ADR-0002, ADR-0003; organization ADR-030, ADR-031).
+  `internal/mcp` never handles `initialize` or `server/discover` itself, and
+  never decodes arguments: each `mcp.Tool` carries a `Register`, which
+  `mcp.Handler[A]` builds over the argument struct `A`; `Build` registers
+  `Tools()` on an `mcptool.Server` and `runMCP` runs it with `serve.Run`.
+  Tests go through `tooltest` (`clienttest_test.go`: `ProbeMatrix`,
+  `SchemaContract`); do not write the handshake by hand. Before initialize,
+  `tools/*` is -32602 — the module's rule, not a defect. Argument names are
+  matched exactly, case included.
+- **An argument error names its argument.** mcptool refuses an unknown name,
+  a wrong type and a missing required argument by itself. The engine's checks
+  build theirs with `brave.Argf(arg, …)`, which puts the name in
+  `details.argument`; `engine/argname_test.go` pins every name — a new check
+  needs its row. Do not copy a check into a handler. An error that is neither
+  a `brave.Error` nor an `mcptool.Error` is `internal_error` (`toolError`).
+- **The API key stays home on a redirect** (`keyStaysHome`, the client's
+  `CheckRedirect`, on both `New` and `WithTimeout`): net/http forwards
+  `X-Subscription-Token` to any host a redirect names, so another host drops
+  it and https to http is refused. The server's log goes to the `mcp`
+  subcommand's stderr (`Server.Log`).
 
 Measured against the live API on 2026-09-12. Re-verify before trusting any of
 this a year from now.
