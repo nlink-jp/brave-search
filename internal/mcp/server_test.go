@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -190,6 +191,15 @@ func TestAnMCPToolErrorPassesThrough(t *testing.T) {
 	fail := mcptool.NewError("unauthorized", "the key was rejected").With("status", 401)
 	te := toolErr(t, openWith(t, New("dev", echoTool(fail)), client.Options{}), "echo", `{"query":"x"}`)
 	if te.Code != "unauthorized" || te.Message != "the key was rejected" || te.Details["status"] != float64(401) {
+		t.Errorf("%+v", te)
+	}
+}
+
+// Wrapped, it is found all the same.
+func TestAWrappedMCPToolErrorPassesThrough(t *testing.T) {
+	fail := fmt.Errorf("answer: %w", mcptool.NewError("rate_limited", "slow down").With("reset_seconds", 3))
+	te := toolErr(t, openWith(t, New("dev", echoTool(fail)), client.Options{}), "echo", `{"query":"x"}`)
+	if te.Code != "rate_limited" || te.Message != "slow down" || te.Details["reset_seconds"] != float64(3) {
 		t.Errorf("%+v", te)
 	}
 }
