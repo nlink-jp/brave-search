@@ -71,3 +71,16 @@ func TestTheMCPServerWarnsOnItsStderr(t *testing.T) {
 		t.Errorf("stderr = %q, want the protocol layer's warning", stderr.String())
 	}
 }
+
+// The mcp subcommand takes no positional argument: one is refused by name
+// before anything starts, as web-fetch refuses it.
+func TestTheMCPSubcommandRefusesAPositionalArgument(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	var stderr bytes.Buffer
+	if code := runMCP([]string{"extra"}, "test", strings.NewReader(""), io.Discard, &stderr); code != exitError ||
+		!strings.Contains(stderr.String(), `mcp takes no arguments (got "extra")`) {
+		t.Errorf("exit %d, stderr %q", code, stderr.String())
+	}
+}

@@ -17,8 +17,12 @@ func runMCP(args []string, version string, stdin io.Reader, stdout, stderr io.Wr
 	fs := newFlagSet("mcp", stderr)
 	fs.StringVar(&configPath, "config", "", "config file path")
 	fs.StringVar(&configPath, "c", "", "config file path (shorthand)")
-	if _, code, ok := parseCommand(fs, args, stdout, stderr); !ok {
+	positional, code, ok := parseCommand(fs, args, stdout, stderr)
+	if !ok {
 		return code
+	}
+	if len(positional) > 0 {
+		return fail(stderr, exitError, "mcp takes no arguments (got %q)", positional[0])
 	}
 
 	// The config is loaded here so a broken file fails at startup, where the

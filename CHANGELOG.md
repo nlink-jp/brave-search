@@ -33,6 +33,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `brave-search mcp` took a positional argument it does not use and
+  ignored it. It refuses one by name (`mcp takes no arguments`), as
+  web-fetch does.
 - The MCP server's diagnostics (a stdin that cannot be read, a malformed
   request) went to the process's stderr, not to the stderr the `mcp`
   subcommand was given. They go to the subcommand's stderr.
