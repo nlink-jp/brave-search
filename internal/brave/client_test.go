@@ -332,3 +332,85 @@ func TestRateLimitParsing(t *testing.T) {
 		t.Errorf("without a Limit header the exhausted window must win: %d,%v", s, ok)
 	}
 }
+
+// net/http forwards a custom header to whatever host a redirect names, so a
+// redirect to another host must not carry the key; one within the API's host
+// keeps it. Both the client New builds and the one WithTimeout builds.
+func TestARedirectToAnotherHostDropsTheKey(t *testing.T) {
+	const key = "k3y-SECRET-value"
+	const body = `{"type":"search","query":{"original":"q"},"web":{"results":[]}}`
+	var gotKey []string
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotKey = append(gotKey, r.Header.Get("X-Subscription-Token"))
+		_, _ = w.Write([]byte(body))
+	}))
+	defer elsewhere.Close()
+	var sameHostKey []string
+	var api *httptest.Server
+	api = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/moved/"):
+			sameHostKey = append(sameHostKey, r.Header.Get("X-Subscription-Token"))
+			_, _ = w.Write([]byte(body))
+		case r.URL.Query().Get("q") == "away":
+			http.Redirect(w, r, elsewhere.URL+r.URL.Path+"?"+r.URL.RawQuery, http.StatusFound)
+		default:
+			http.Redirect(w, r, api.URL+"/moved"+r.URL.Path+"?"+r.URL.RawQuery, http.StatusFound)
+		}
+	}))
+	defer api.Close()
+	base := New(api.URL, key, "", 5*time.Second, "brave-search/test")
+	for name, c := range map[string]*Client{"New": base, "WithTimeout": base.WithTimeout(5 * time.Second)} {
+		gotKey, sameHostKey = nil, nil
+		_, _, _ = c.WebSearch(context.Background(), WebParams{Query: "away", Count: 1, Country: "US", SearchLang: "en", Safesearch: "moderate"})
+		if len(gotKey) == 0 {
+			t.Fatalf("%s: the redirect was not followed; the test proves nothing", name)
+		}
+		for _, k := range gotKey {
+			if k != "" {
+				t.Errorf("%s: the key reached the host the redirect named: %q", name, k)
+			}
+		}
+		if _, _, err := c.WebSearch(context.Background(), WebParams{Query: "here", Count: 1, Country: "US", SearchLang: "en", Safesearch: "moderate"}); err != nil {
+			t.Fatalf("%s: a same-host redirect failed: %v", name, err)
+		}
+		if len(sameHostKey) != 1 || sameHostKey[0] != key {
+			t.Errorf("%s: a same-host redirect lost the key: %q", name, sameHostKey)
+		}
+	}
+}
+
+// The redirect policy itself: another host loses the key, the same host keeps
+// it, a downgrade to http is refused, the chain is bounded, and every hop is
+// compared with the caller's request.
+func TestKeyStaysHome(t *testing.T) {
+	mk := func(u string) *http.Request {
+		r, err := http.NewRequest(http.MethodGet, u, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("X-Subscription-Token", "k")
+		return r
+	}
+	first := mk("https://api.search.brave.com/res/v1/web/search?q=x")
+	if r := mk("https://cdn.example/x"); keyStaysHome(r, []*http.Request{first}) != nil || r.Header.Get("X-Subscription-Token") != "" {
+		t.Error("a redirect to another host kept the key")
+	}
+	if r := mk("https://api.search.brave.com/other"); keyStaysHome(r, []*http.Request{first}) != nil || r.Header.Get("X-Subscription-Token") != "k" {
+		t.Error("a redirect within the host lost the key")
+	}
+	if keyStaysHome(mk("http://api.search.brave.com/x"), []*http.Request{first}) == nil {
+		t.Error("a redirect from https to http was followed")
+	}
+	away := mk("https://cdn.example/a")
+	if r := mk("https://cdn.example/b"); keyStaysHome(r, []*http.Request{first, away}) != nil || r.Header.Get("X-Subscription-Token") != "" {
+		t.Error("a second hop on the foreign host carried the key")
+	}
+	via := make([]*http.Request, 10)
+	for i := range via {
+		via[i] = first
+	}
+	if keyStaysHome(mk("https://api.search.brave.com/x"), via) == nil {
+		t.Error("an eleventh redirect was followed")
+	}
+}

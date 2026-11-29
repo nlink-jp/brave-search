@@ -3,6 +3,7 @@ package brave
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -40,15 +41,36 @@ func New(baseURL, apiKey, apiVersion string, timeout time.Duration, userAgent st
 		APIKey:     apiKey,
 		APIVersion: apiVersion,
 		UserAgent:  userAgent,
-		HTTP:       &http.Client{Timeout: timeout},
+		HTTP:       &http.Client{Timeout: timeout, CheckRedirect: keyStaysHome},
 	}
+}
+
+// keyStaysHome is the client's redirect policy. net/http forwards a custom
+// header such as X-Subscription-Token to whatever host a redirect names (it
+// strips only Authorization and Cookie), so a redirect to another host drops
+// the key; one from https to anything else is refused, and the chain stops at
+// 10 hops, as net/http's own policy does. Each hop is compared with the
+// request the caller made: net/http copies that request's headers onto every
+// hop.
+func keyStaysHome(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("brave: stopped after 10 redirects")
+	}
+	first := via[0]
+	if first.URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return errors.New("brave: refused a redirect from https to " + req.URL.Scheme)
+	}
+	if req.URL.Host != first.URL.Host {
+		req.Header.Del("X-Subscription-Token")
+	}
+	return nil
 }
 
 // WithTimeout returns a copy whose HTTP client has a different deadline. Used
 // for research, whose deadline is derived from its own time budget.
 func (c *Client) WithTimeout(d time.Duration) *Client {
 	clone := *c
-	clone.HTTP = &http.Client{Timeout: d}
+	clone.HTTP = &http.Client{Timeout: d, CheckRedirect: keyStaysHome}
 	return &clone
 }
 
