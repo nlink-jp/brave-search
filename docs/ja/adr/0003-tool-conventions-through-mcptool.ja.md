@@ -47,7 +47,7 @@ mcptool の移行の方針（`docs/ja/migration.ja.md`、v0.1.6 まで）に従�
 4. **起動（方針 §2.3）**: `runMCP` は `(*Server).Build` でサーバを作り、`serve.Run` で動かす。`notifyContext` は消す。信号の試験は `serve.NotifyContext` の差し替え口で行う。mcptool の既定の選択肢（`Workers` 1、`QueueDepth` 256、Warn 以上を stderr に出すログ）は、いままでの値と同じである（ADR-0002 の決定 2）。取り消しは、これまでどおり呼び出しの ctx で要求を手放す（ADR-0002 の決定 5）。`Serve` の「入力が nil なら断る」検査は、`serve.Run` が nil を標準入力として扱うので消す（`runMCP` はいつも入力を渡す）。
 5. **試験（方針 §5）**:
    - ツールの試験は `tooltest` の上に置く。手書きの行で書いた試験は、行を `tooltest` のクライアントの呼び出しに変える土台（`serveOverClient`）の上で残す。
-   - `tooltest.ProbeMatrix` を 1 本と `tooltest.SchemaContract` を 1 本置く（パスを返すツールは無い）。
+   - `tooltest.ProbeMatrix` と `tooltest.SchemaContract` を、本物のツールの表に当てる（パスを返すツールは無い）。
    - エンジンの 19 か所の断りの引数の名前を、エンジンの試験で全て押さえる（名前を書き換えた変異は全て落ちる）。
    - 失敗のコードごとに、MCP の上の試験を置く。`missing_argument`・`invalid_arguments`（未知の名前・大文字小文字の違う名前・型の誤り、Brave の失敗の details の素通し）・`internal_error`（分類できない誤り・書き出せない結果）は、文言まで全体で比べる。結果と誤りの文が 1 行で、`<`・`>`・`&` を残して届くことも比べる。
    - 移行の前後は `mcpsnap` v0.1.6 で突き合わせる（前の記録は v0.2.0、鍵を外した環境。送る呼び出しは、どれも引数の読み取りで断られ、Brave への要求は起きない）。e2e は走らせない（本物の API で、課金される。方針 §5）。
@@ -71,6 +71,7 @@ mcptool の移行の方針（`docs/ja/migration.ja.md`、v0.1.6 まで）に従�
 
 - 呼び出し側の誤りでも Brave の誤りでもない失敗が `invalid_arguments` で返り、正しい引数を直せと読ませていた。`internal_error` にした（上の 2）。
 - 他のホストへのリダイレクトが `X-Subscription-Token` の見出しを運んでいた（net/http は、`Authorization`・`Cookie` 以外の独自の見出しをリダイレクト先へそのまま送る。試験で実測した）。他のホストへのリダイレクトでは鍵を落とし、https から http へのリダイレクトは断るようにした（`security(brave)` のコミット）。
+- `mcp` サブコマンドが、使わない位置引数を黙って受け取っていた。兄弟の web-fetch と同じく、名前を挙げて断るようにした（`fix(app)` のコミット）。
 - MCP サーバの診断（読めない標準入力、壊れた要求）が、`mcp` サブコマンドに渡した stderr ではなく、プロセスの stderr に出ていた。`Server.Log` で受け取り、サブコマンドの stderr に出すようにした（`fix(mcp)` のコミット）。
 
 ## Consequences

@@ -49,7 +49,7 @@ Follow mcptool's migration policy (`docs/en/migration.md`, up to v0.1.6). The it
 4. **Serving (policy §2.3)**: `runMCP` builds the server with `(*Server).Build` and runs it with `serve.Run`. `notifyContext` goes; the signal test uses the `serve.NotifyContext` hook. mcptool's default options (`Workers` 1, `QueueDepth` 256, a log of Warn and above to stderr) are the values used until now (ADR-0002 decision 2). A cancellation abandons the request through the call's ctx, as before (ADR-0002 decision 5). `Serve`'s "refuse a nil input" check goes, since `serve.Run` takes nil as stdin (`runMCP` always passes one).
 5. **Tests (policy §5)**:
    - The tool tests sit on `tooltest`. The tests written as request lines stay, on a shim (`serveOverClient`) that turns each line into a call on a `tooltest` client.
-   - One `tooltest.ProbeMatrix`, and one `tooltest.SchemaContract` (no tool returns a path).
+   - `tooltest.ProbeMatrix` and `tooltest.SchemaContract` run against the real tool table (no tool returns a path).
    - The engine's tests pin the argument name of all 19 refusals (every mutant that renames one fails).
    - Each failure code has a test at the MCP level. `missing_argument`, `invalid_arguments` (an unknown name, a name in another case, a wrong type, Brave's details passed through) and `internal_error` (an unclassified error, a result that cannot be encoded) are compared whole, message included. That results and error texts arrive on one line with `<`, `>` and `&` kept is compared too.
    - Before and after are compared with `mcpsnap` v0.1.6 (before: v0.2.0, with the key unset; every call it sends is refused while its arguments are read, so nothing reaches Brave). The e2e tests are not run (the real API, billed; policy §5).
@@ -73,6 +73,7 @@ These changes are one commit: all of them follow from replacing the shell with m
 
 - A failure that was neither the caller's nor Brave's came back as `invalid_arguments`, telling the caller to fix arguments that were fine. It is `internal_error` (2 above).
 - A redirect to another host carried the `X-Subscription-Token` header (net/http forwards a custom header other than `Authorization` and `Cookie` to the host a redirect names; measured in a test). A redirect to another host now drops the key, and one from https to http is refused (the `security(brave)` commit).
+- The `mcp` subcommand took a positional argument it does not use and ignored it. It refuses one by name, as the sibling web-fetch does (the `fix(app)` commit).
 - The MCP server's diagnostics (a stdin that cannot be read, a malformed request) went to the process's stderr, not to the stderr the `mcp` subcommand was given. `Server.Log` takes the subcommand's stderr (the `fix(mcp)` commit).
 
 ## Consequences
