@@ -183,3 +183,13 @@ func TestAToolWithoutAHandlerDoesNotBuild(t *testing.T) {
 		t.Errorf("Build = %v", err)
 	}
 }
+
+// An mcptool.Error a handler returns is answered as it is: code, message and
+// details.
+func TestAnMCPToolErrorPassesThrough(t *testing.T) {
+	fail := mcptool.NewError("unauthorized", "the key was rejected").With("status", 401)
+	te := toolErr(t, openWith(t, New("dev", echoTool(fail)), client.Options{}), "echo", `{"query":"x"}`)
+	if te.Code != "unauthorized" || te.Message != "the key was rejected" || te.Details["status"] != float64(401) {
+		t.Errorf("%+v", te)
+	}
+}

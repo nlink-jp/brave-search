@@ -93,3 +93,20 @@ func TestAnArgumentInAnotherCaseIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// The real tool table against the three probe clients and ADR-021 §10's
+// schema contract (no tool returns a path; no retired spelling). The
+// upstream is a closed loopback port, and the probes call nothing.
+func TestTheRealToolsMeetTheContract(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.BaseURL = "http://127.0.0.1:9"
+	build := func(t testing.TB) *mcptool.Server {
+		ms, err := mcpsrv.New("t", tools(cfg, "t")...).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ms
+	}
+	tooltest.ProbeMatrix(t, build)
+	tooltest.SchemaContract(t, build(t), tooltest.Contract{})
+}
